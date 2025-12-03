@@ -364,7 +364,7 @@ make deploy        # Full deployment pipeline
 
 ```
 ai-prompt-architect-python/
-├── ai_prompt_architect/          # Python package
+├── app/          # Python package
 │   ├── __init__.py
 │   ├── server.py                # Core server logic
 │   ├── app.py                   # Flask application
@@ -427,7 +427,7 @@ make test-notebooks
 ### Example Test in Docker:
 ```python
 # In Jupyter notebook running in container
-from ai_prompt_architect.server import PromptArchitectServer
+from app.server import PromptArchitectServer
 import os
 
 # Test tree generation

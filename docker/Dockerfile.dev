@@ -1,0 +1,52 @@
+# Development image with hot reload
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    git \
+    vim \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install in development mode
+COPY setup.py .
+RUN pip install -e .
+
+# Copy application code
+COPY ai_prompt_architect/ ./ai_prompt_architect/
+COPY run.py .
+
+# Copy notebooks for development
+COPY notebooks/ ./notebooks/
+COPY tests/ ./tests/
+
+# Create necessary directories
+RUN mkdir -p /app/data /app/logs
+
+# Set environment variables for development
+ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+ENV FLASK_APP=ai_prompt_architect.app:create_app
+ENV FLASK_ENV=development
+ENV FLASK_DEBUG=1
+ENV HOST=0.0.0.0
+ENV PORT=3030
+
+# Expose port
+EXPOSE 3030
+EXPOSE 8888  # For Jupyter notebooks
+
+# Install development tools
+RUN pip install jupyter ipython
+
+# Create volume for development
+VOLUME ["/app"]
+
+# Run with auto-reload for development
+CMD ["python", "run.py"]

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Prompt Architect</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+  <!-- Your styles -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+
+  <!-- JSZip for export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- Bootstrap JS Bundle (with Popper) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Marked.js for markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+
+<body>
+  <!-- PrimeReact Style Menubar -->
+  <div class="primereact-menubar">
+    <div class="menu-container">
+      <ul class="menu-root">
+        <!-- File Menu -->
+        <li class="menu-item">
+          <a class="menu-link" href="#" data-menu="file">
+            <span class="menu-text">File</span>
+            <i class="bi bi-chevron-down menu-arrow"></i>
+          </a>
+          <div class="submenu" id="file-submenu">
+            <ul class="submenu-list">
+              <li class="submenu-item">
+                <a href="#" id="menuNew" class="submenu-link">
+                  <i class="bi bi-file-earmark-plus"></i>
+                  <span>New</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuOpen" class="submenu-link">
+                  <i class="bi bi-folder"></i>
+                  <span>Open</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuSave" class="submenu-link">
+                  <i class="bi bi-save"></i>
+                  <span>Save</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuSaveAs" class="submenu-link">
+                  <i class="bi bi-save2"></i>
+                  <span>Save As...</span>
+                </a>
+              </li>
+              <li class="submenu-divider"></li>
+              <li class="submenu-item">
+                <a href="#" id="menuExit" class="submenu-link">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Exit</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+
+        <!-- Edit Menu -->
+        <li class="menu-item">
+          <a class="menu-link" href="#" data-menu="edit">
+            <span class="menu-text">Edit</span>
+            <i class="bi bi-chevron-down menu-arrow"></i>
+          </a>
+          <div class="submenu" id="edit-submenu">
+            <ul class="submenu-list">
+              <li class="submenu-item">
+                <a href="#" id="menuUndo" class="submenu-link">
+                  <i class="bi bi-arrow-counterclockwise"></i>
+                  <span>Undo</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuRedo" class="submenu-link">
+                  <i class="bi bi-arrow-clockwise"></i>
+                  <span>Redo</span>
+                </a>
+              </li>
+              <li class="submenu-divider"></li>
+              <li class="submenu-item">
+                <a href="#" id="menuCut" class="submenu-link">
+                  <i class="bi bi-scissors"></i>
+                  <span>Cut</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuCopy" class="submenu-link">
+                  <i class="bi bi-files"></i>
+                  <span>Copy</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuPaste" class="submenu-link">
+                  <i class="bi bi-clipboard"></i>
+                  <span>Paste</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+
+        <!-- View Menu -->
+        <li class="menu-item">
+          <a class="menu-link" href="#" data-menu="view">
+            <span class="menu-text">View</span>
+            <i class="bi bi-chevron-down menu-arrow"></i>
+          </a>
+          <div class="submenu" id="view-submenu">
+            <ul class="submenu-list">
+              <li class="submenu-item">
+                <a href="#" id="menuRefresh" class="submenu-link">
+                  <i class="bi bi-arrow-repeat"></i>
+                  <span>Refresh Tree</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuRegenerateContext" class="submenu-link">
+                  <i class="bi bi-arrow-repeat"></i>
+                  <span>Regenerate Context</span>
+                </a>
+              </li>
+              <li class="submenu-divider"></li>
+              <li class="submenu-item">
+                <a href="#" id="menuPreview" class="submenu-link">
+                  <i class="bi bi-eye"></i>
+                  <span>Preview Markdown</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+
+        <!-- Tools Menu -->
+        <li class="menu-item">
+          <a class="menu-link" href="#" data-menu="tools">
+            <span class="menu-text">Tools</span>
+            <i class="bi bi-chevron-down menu-arrow"></i>
+          </a>
+          <div class="submenu" id="tools-submenu">
+            <ul class="submenu-list">
+              <li class="submenu-item">
+                <a href="#" id="menuDownload" class="submenu-link">
+                  <i class="bi bi-download"></i>
+                  <span>Download Markdown</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuExportZip" class="submenu-link">
+                  <i class="bi bi-file-zip"></i>
+                  <span>Export ZIP</span>
+                </a>
+              </li>
+              <li class="submenu-item">
+                <a href="#" id="menuExportSelected" class="submenu-link">
+                  <i class="bi bi-file-arrow-down"></i>
+                  <span>Export Selected Files</span>
+                </a>
+              </li>
+              <li class="submenu-divider"></li>
+              <li class="submenu-item">
+                <a href="#" id="menuSettings" class="submenu-link">
+                  <i class="bi bi-gear"></i>
+                  <span>Settings</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+
+        <!-- Help Menu -->
+        <li class="menu-item">
+          <a class="menu-link" href="#" data-menu="help">
+            <span class="menu-text">Help</span>
+            <i class="bi bi-chevron-down menu-arrow"></i>
+          </a>
+          <div class="submenu" id="help-submenu">
+            <ul class="submenu-list">
+              <li class="submenu-item">
+                <a href="#" id="menuAbout" class="submenu-link">
+                  <i class="bi bi-info-circle"></i>
+                  <span>About</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="container-fluid vh-100 flex-column p-2" style="height: calc(100vh - 40px); position: relative;">
+    <div class="row g-2 flex-grow-1 h-100" style="height: calc(100% - 30px);">
+      <!-- Left Tree Panel with Resizable Split -->
+      <div class="col-3 left-slit p-2 bg-light border flex-column position-relative">
+        <div class="resize-handle" id="resizeHandle"></div>
+        <div class="left-header">
+          <img src="/static/logo.jpg" alt="AI Prompt Architect" style="height: 48px;">
+        </div>
+        <div id="topBar" class="mb-2"
+          style="display:flex; align-items:center; gap:10px; padding:6px; background:#f0f0f0; border-bottom:1px solid #ccc;">
+          <button id="btnLoad" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-folder-open"></i> Open
+          </button>
+          <button id="btnSave" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-save"></i> Save
+          </button>
+          <button id="btnSaveAs" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-save2"></i> Save As…
+          </button>
+        </div>
+
+        <div class="mb-2">
+          <span id="loadedFile" style="font-weight:bold; color:#444; margin-left:8px;">No file</span>
+
+          <label class="form-label">Parent folder</label>
+          <div class="input-group">
+            <input id="basePath" class="form-control" placeholder="Leave empty for server cwd">
+            <button id="loadBase" class="btn btn-primary">Load</button>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Filter (wildcard)</label>
+          <input id="filter" class="form-control" placeholder="*.js">
+        </div>
+
+        <!-- Tree Container with Scroll -->
+        <div class="tree-container flex-grow-1 overflow-auto" id="treeContainer" style="padding:6px;"></div>
+
+        <!-- Bottom Buttons fixed inside left panel -->
+        <div class="mt-2 gap-2" style="position: absolute; bottom: 10px; left: 10px; right: 10px;">
+          <button id="regenerateContext" class="btn btn-success w-100 mb-1">
+            <i class="bi bi-arrow-repeat"></i> Regenerate Context
+          </button>
+          <button id="download" class="btn btn-secondary w-100">
+            <i class="bi bi-download"></i> Download
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Panel -->
+      <div class="col right-panel p-2 flex-column">
+        <div class="app-section ">
+          <div class="app-section d-flex">
+            <div class="mb-2">
+              <label class="label">
+                <strong>Role</strong>
+              </label>
+              <textarea id="role" class="form-control" rows="3">= Role</textarea>
+            </div>
+
+            <div class="mb-2 flex-column">
+              <label class="form-label"><strong>Prompt Chain</strong></label>
+              <textarea id="promptChain" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="app-section d-flex">
+            <div class="mb-2">
+              <label class="form-label"><strong>Task</strong></label>
+              <textarea id="task" class="form-control" rows="4">= Task</textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label"><strong>Requirements</strong></label>
+              <textarea id="requirements" class="form-control" rows="4">= Requirements</textarea>
+            </div>
+          </div>
+        </div>
+        <div class="app-section d-flex">
+          <div class="mb-2 flex-column">
+            <label class="form-label"><strong>Folder Structure</strong></label>
+            <textarea id="folderStructure" class="form-control" readonly rows="5"></textarea>
+          </div>
+          <div class="mb-2 flex-column">
+            <label class="form-label">
+              <strong>Context</strong>
+              <a href="#" id="previewLink" class="ms-2" style="font-size: 0.875rem; text-decoration: none;">
+                <i class="bi bi-eye"></i> preview
+              </a>
+            </label>
+            <textarea id="context" class="form-control" readonly rows="5"></textarea>
+          </div>
+        </div>
+
+        <div class="app-section ">
+          <div class="mb-2 flex-column" >
+            <!-- <label class="form-label"><strong>Output</strong></label> -->
+            <div id="terminal" class="mt-auto" style="overflow: auto;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Fixed Footer -->
+    <div class="fixed-footer">
+      © 2025 • Crafted with care by <strong>Vineet Sharma - Python Version</strong>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="previewModalLabel">Preview Generated Output</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <!-- Tab Navigation -->
+          <ul class="nav nav-tabs mb-3" id="previewTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="formatted-tab" data-bs-toggle="tab" data-bs-target="#formatted"
+                type="button" role="tab" aria-controls="formatted" aria-selected="true">
+                <i class="bi bi-eye"></i> Formatted View
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="markup-tab" data-bs-toggle="tab" data-bs-target="#markup" type="button"
+                role="tab" aria-controls="markup" aria-selected="false">
+                <i class="bi bi-code-slash"></i> Markup Source
+              </button>
+            </li>
+          </ul>
+
+          <!-- Tab Content -->
+          <div class="tab-content" id="previewTabContent">
+            <div class="tab-pane fade show active" id="formatted" role="tabpanel" aria-labelledby="formatted-tab">
+              <div id="previewFormatted" class="preview-content formatted-view"></div>
+            </div>
+            <div class="tab-pane fade" id="markup" role="tabpanel" aria-labelledby="markup-tab">
+              <pre id="previewMarkup" class="preview-content markup-view"></pre>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary" id="copyToClipboard">
+            <i class="bi bi-clipboard"></i> Copy Markup to Clipboard
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div class="modal fade" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="aboutModalLabel">About AI Prompt Architect</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p><strong>AI Prompt Architect</strong></p>
+          <p>Version 1.4.0</p>
+          <p>A tool for building structured AI prompts with file context integration.</p>
+          <p>© 2025 • Crafted with care by <strong>Vineet Sharma -  Python Version</strong></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main app script (loads after DOM) -->
+  <script src="{{ url_for('static', filename='main.js') }}"></script>
+</body>
+</html>

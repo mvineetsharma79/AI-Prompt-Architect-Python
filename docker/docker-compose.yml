@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  ai-prompt-architect:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: ai-prompt-architect:latest
+    container_name: ai-prompt-architect
+    restart: unless-stopped
+    ports:
+      - "3030:3030"
+    environment:
+      - FLASK_ENV=production
+      - HOST=0.0.0.0
+      - PORT=3030
+      - STATE_FILE=/app/data/state.json
+    volumes:
+      - app_data:/app/data
+      - app_logs:/app/logs
+      - ./ai_prompt_architect/static:/app/ai_prompt_architect/static:ro
+      - ./ai_prompt_architect/templates:/app/ai_prompt_architect/templates:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3030/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - app-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ai-prompt-architect.rule=Host(`ai-prompt.local`)"
+      - "traefik.http.services.ai-prompt-architect.loadbalancer.server.port=3030"
+
+  # Development service (optional)
+  ai-prompt-architect-dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    image: ai-prompt-architect:dev
+    container_name: ai-prompt-architect-dev
+    ports:
+      - "3031:3030"
+      - "8888:8888"  # Jupyter notebook
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - JUPYTER_ENABLE_LAB=yes
+    volumes:
+      - ..:/app
+      - ./notebooks:/app/notebooks
+    command: >
+      sh -c "python run.py & jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root"
+    networks:
+      - app-network
+
+  # Redis cache (optional - for future features)
+  redis:
+    image: redis:7-alpine
+    container_name: ai-prompt-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - app-network
+
+  # PostgreSQL (optional - for future features)
+  postgres:
+    image: postgres:15-alpine
+    container_name: ai-prompt-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=ai_prompt
+      - POSTGRES_PASSWORD=ai_prompt_pass
+      - POSTGRES_DB=ai_prompt_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  # Traefik proxy (optional)
+  traefik:
+    image: traefik:v2.10
+    container_name: traefik
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+      - "8080:8080"  # Dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - app-network
+
+volumes:
+  app_data:
+    driver: local
+  app_logs:
+    driver: local
+  redis_data:
+    driver: local
+  postgres_data:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge

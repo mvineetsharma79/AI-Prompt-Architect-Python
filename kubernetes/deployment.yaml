@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-prompt-architect
+  namespace: default
+  labels:
+    app: ai-prompt-architect
+    version: v1.3.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ai-prompt-architect
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: ai-prompt-architect
+        version: v1.3.0
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3030"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+      - name: ai-prompt-architect
+        image: ai-prompt-architect:latest
+        # For production, use: your-registry/ai-prompt-architect:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3030
+          name: http
+          protocol: TCP
+        env:
+        - name: FLASK_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: ai-prompt-architect-config
+              key: FLASK_ENV
+        - name: HOST
+          valueFrom:
+            configMapKeyRef:
+              name: ai-prompt-architect-config
+              key: HOST
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: ai-prompt-architect-config
+              key: PORT
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-prompt-architect-secrets
+              key: SECRET_KEY
+        - name: STATE_FILE
+          valueFrom:
+            configMapKeyRef:
+              name: ai-prompt-architect-config
+              key: STATE_FILE
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /alive
+            port: 3030
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 3030
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 1
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 3030
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          failureThreshold: 30
+        volumeMounts:
+        - name: app-data
+          mountPath: /app/data
+          subPath: data
+        - name: app-logs
+          mountPath: /app/logs
+          subPath: logs
+        - name: app-projects
+          mountPath: /app/projects
+          subPath: projects
+      volumes:
+      - name: app-data
+        persistentVolumeClaim:
+          claimName: ai-prompt-architect-data-pvc
+      - name: app-logs
+        persistentVolumeClaim:
+          claimName: ai-prompt-architect-logs-pvc
+      - name: app-projects
+        persistentVolumeClaim:
+          claimName: ai-prompt-architect-projects-pvc

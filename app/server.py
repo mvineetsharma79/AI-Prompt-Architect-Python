@@ -50,8 +50,6 @@ class PromptArchitectServer:
         def serve_static(filename):
             return send_from_directory('static', filename)
     
-    # ... [Keep all the other methods exactly as they were] ...
-    
     def wildcard_to_regex(self, wildcard):
         """Convert wildcard pattern to regex"""
         if not wildcard:
@@ -314,6 +312,13 @@ class PromptArchitectServer:
         """Handle POST /api/saveState"""
         try:
             state = request.get_json() or {}
+            
+            # Remove tree data from state as requested
+            if 'tree' in state:
+                del state['tree']
+            if 'treeData' in state:
+                del state['treeData']
+            
             self.state_file.write_text(json.dumps(state, indent=2), encoding='utf-8')
             return jsonify({'status': 'ok'})
         except Exception as e:
@@ -327,6 +332,13 @@ class PromptArchitectServer:
                 state = json.loads(self.state_file.read_text(encoding='utf-8'))
             else:
                 state = {}
+            
+            # Remove tree data from loaded state as well
+            if 'tree' in state:
+                del state['tree']
+            if 'treeData' in state:
+                del state['treeData']
+            
             return jsonify(state)
         except Exception as e:
             print(f"Error loading state: {e}")

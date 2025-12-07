@@ -365,18 +365,31 @@ body {
   flex-direction: column;
 }
 
-.right-panel > .app-section:not(:last-child) {
-  flex: 1;
-  min-height: 0;
+/* Adjust height for first section (Role/Task/Requirements/Prompt Chain) */
+.right-panel > .app-section:first-child {
+  flex: 0 0 auto;
+  height: 240px;
+  min-height: 240px;
+  max-height: 240px;
   overflow-y: auto;
+  margin-bottom: 5px;
 }
 
-/* Fixed terminal section */
+/* Adjust height for second section (Folder Structure/Context) */
+.right-panel > .app-section:nth-child(2) {
+  flex: 0 0 auto;
+  height: 200px;
+  min-height: 200px;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 5px;
+}
+
+/* Increased terminal section height */
 .right-panel > .app-section:last-child {
-  height: 100px;
-  min-height: 100px;
-  max-height: 100px;
-  flex: none;
+  flex: 1;
+  min-height: 180px;
+  max-height: none;
   margin-bottom: 0;
 }
 
@@ -388,7 +401,7 @@ body {
   border: 1px solid #333;
   border-radius: 4px;
   padding: 12px;
-  height: 76px;
+  height: calc(100% - 24px);
   overflow-y: auto;
   margin: 0;
 }
@@ -658,6 +671,23 @@ body {
   
   .left-slit .mt-2.gap-2 {
     height: 100px;
+  }
+  
+  /* Responsive terminal height */
+  .right-panel > .app-section:first-child {
+    height: 200px;
+    min-height: 200px;
+    max-height: 200px;
+  }
+  
+  .right-panel > .app-section:nth-child(2) {
+    height: 180px;
+    min-height: 180px;
+    max-height: 180px;
+  }
+  
+  .right-panel > .app-section:last-child {
+    min-height: 150px;
   }
 }
 

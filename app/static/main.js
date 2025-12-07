@@ -127,6 +127,7 @@ class PromptArchitectApp {
 
       // Tools menu
       'menuDownload': () => this.downloadBtn.click(),
+      'menuExportMarkup': () => this.exportMarkup(),
       'menuSettings': () => this.showSettings(),
 
       // Help menu
@@ -217,8 +218,10 @@ class PromptArchitectApp {
       
       this.renderTree();
       this.logTerminal(`Loaded folder: ${this.base || data.base || '.'}`);
+      return true;
     } catch (error) {
       this.logTerminal(`Error loading folder: ${error.message}`);
+      return false;
     }
   }
 
@@ -420,6 +423,69 @@ class PromptArchitectApp {
       .map(checkbox => checkbox.dataset.path);
   }
 
+  // Select paths and report missing ones
+  async selectPaths(selectedPaths) {
+    if (!Array.isArray(selectedPaths) || selectedPaths.length === 0) return;
+    
+    const missingPaths = [];
+    const foundPaths = [];
+    
+    // Clear all checkboxes first
+    document.querySelectorAll('#treeContainer input[type=checkbox]').forEach(cb => {
+      cb.checked = false;
+    });
+    
+    // Try to select each path
+    selectedPaths.forEach(path => {
+      const checkbox = document.querySelector(`#treeContainer input[type=checkbox][data-path="${path}"]`);
+      if (checkbox) {
+        checkbox.checked = true;
+        foundPaths.push(path);
+        
+        // Trigger change event to update parent checkboxes
+        const event = new Event('change');
+        checkbox.dispatchEvent(event);
+        
+        // Ensure parent directories are expanded
+        this.expandToPath(path);
+      } else {
+        missingPaths.push(path);
+      }
+    });
+    
+    // Log results to terminal
+    if (foundPaths.length > 0) {
+      this.logTerminal(`Selected ${foundPaths.length} items from saved state`);
+    }
+    
+    if (missingPaths.length > 0) {
+      this.logTerminal(`Warning: ${missingPaths.length} items not found in tree:`);
+      missingPaths.forEach(path => {
+        this.logTerminal(`  - ${path}`);
+      });
+      this.logTerminal('This might be due to wrong paths or new files added to folder');
+    }
+  }
+
+  // Expand tree to show a specific path
+  expandToPath(path) {
+    const parts = path.split('/');
+    let currentPath = '';
+    
+    for (let i = 0; i < parts.length - 1; i++) {
+      currentPath = currentPath ? `${currentPath}/${parts[i]}` : parts[i];
+      const directoryCheckbox = document.querySelector(`#treeContainer input[type=checkbox][data-path="${currentPath}"][data-type="directory"]`);
+      if (directoryCheckbox) {
+        const toggle = directoryCheckbox.closest('.node-row').querySelector('.toggle-btn');
+        const childrenWrapper = directoryCheckbox.closest('.tree-node').querySelector('.node-children');
+        if (childrenWrapper && childrenWrapper.classList.contains('collapsed')) {
+          this.expandElement(childrenWrapper);
+          toggle.innerHTML = `<i class="bi bi-caret-down-fill"></i>`;
+        }
+      }
+    }
+  }
+
   // Context Generation
   async regenerateContext() {
     const selectedPaths = this.getSelectedPaths();
@@ -459,9 +525,69 @@ class PromptArchitectApp {
 
   // File Operations
   async handleLoadBase() {
+    // Check if basePathInput is readonly (loaded from state)
+    if (this.basePathInput.readOnly) {
+      // Allow user to change path if it's from saved state
+      this.basePathInput.readOnly = false;
+      this.loadedFileLabel.textContent = 'No file';
+      this.currentFileHandle = null;
+    }
+    
     this.base = this.basePathInput.value.trim();
     await this.loadTree();
     await this.saveState();
+  }
+
+  async handleLoad() {
+    try {
+      // Show folder selection dialog
+      if (window.showDirectoryPicker) {
+        const directoryHandle = await window.showDirectoryPicker();
+        
+        // Set the base path
+        this.basePathInput.value = directoryHandle.name;
+        this.base = directoryHandle.name;
+        this.basePathInput.readOnly = false;
+        
+        await this.loadTree();
+        await this.saveState();
+        
+        this.loadedFileLabel.textContent = `Loaded folder: ${directoryHandle.name}`;
+        this.logTerminal(`Folder loaded: ${directoryHandle.name}`);
+      } else {
+        // Fallback for browsers without showDirectoryPicker
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.webkitdirectory = true;
+        input.multiple = true;
+        
+        input.onchange = async (event) => {
+          const files = event.target.files;
+          if (!files.length) return;
+          
+          // Get folder path from first file
+          const filePath = files[0].webkitRelativePath;
+          const folderName = filePath.split('/')[0];
+          
+          this.basePathInput.value = folderName;
+          this.base = folderName;
+          this.basePathInput.readOnly = false;
+          
+          await this.loadTree();
+          await this.saveState();
+          
+          this.loadedFileLabel.textContent = `Loaded folder: ${folderName}`;
+          this.logTerminal(`Folder loaded: ${folderName}`);
+        };
+        
+        input.click();
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Load failed:', error);
+        alert(`Load failed: ${error.message}`);
+      }
+    }
   }
 
   async handleFilterChange() {
@@ -484,6 +610,7 @@ class PromptArchitectApp {
       requirements: this.requirementsEl.value,
       promptChain: this.promptChainEl.value || '',
       selectedPaths: this.getSelectedPaths()
+      // NOTE: treeData is NOT saved to state as requested
     };
 
     try {
@@ -505,25 +632,24 @@ class PromptArchitectApp {
       if (!state) return;
 
       // Restore simple values
-      if (state.basePath) this.basePathInput.value = state.basePath;
+      if (state.basePath) {
+        this.basePathInput.value = state.basePath;
+        this.basePathInput.readOnly = true;  // Make it readonly as requested
+      }
       if (state.filter) this.filterInput.value = state.filter;
       if (state.role) this.roleEl.value = state.role;
       if (state.task) this.taskEl.value = state.task;
       if (state.requirements) this.requirementsEl.value = state.requirements;
       if (state.promptChain) this.promptChainEl.value = state.promptChain;
 
-      // Restore tree and selections
+      // Load tree from basePath (not from saved state)
       if (state.basePath) {
         this.base = state.basePath;
-        await this.loadTree();
+        const treeLoaded = await this.loadTree();
         
-        if (Array.isArray(state.selectedPaths)) {
-          requestAnimationFrame(() => {
-            state.selectedPaths.forEach(path => {
-              const checkbox = document.querySelector(`#treeContainer input[type=checkbox][data-path="${path}"]`);
-              if (checkbox) checkbox.checked = true;
-            });
-          });
+        if (treeLoaded && Array.isArray(state.selectedPaths)) {
+          // Select paths after tree is loaded
+          await this.selectPaths(state.selectedPaths);
         }
       }
     } catch (error) {
@@ -534,7 +660,7 @@ class PromptArchitectApp {
   // File System Operations
   buildSaveData() {
     return {
-      tree: this.treeData || [],
+      // NOTE: treeData is NOT included as requested
       basePath: this.basePathInput.value || '',
       filter: this.filterInput.value || '',
       role: this.roleEl.value,
@@ -612,53 +738,15 @@ class PromptArchitectApp {
     }
   }
 
-  async handleLoad() {
-    try {
-      if (window.showOpenFilePicker) {
-        const [fileHandle] = await window.showOpenFilePicker({
-          multiple: false,
-          types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
-        });
-        
-        this.currentFileHandle = fileHandle;
-        const file = await fileHandle.getFile();
-        const content = await file.text();
-        
-        this.applyLoadedState(JSON.parse(content));
-        this.loadedFileLabel.textContent = `Loaded: ${fileHandle.name}`;
-        this.logTerminal(`Project loaded: ${fileHandle.name}`);
-      } else {
-        // Fallback
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.json,application/json';
-        
-        input.onchange = async (event) => {
-          const file = event.target.files[0];
-          if (!file) return;
-          
-          const content = await file.text();
-          this.applyLoadedState(JSON.parse(content));
-          this.loadedFileLabel.textContent = `Loaded: ${file.name}`;
-          this.logTerminal(`Project loaded: ${file.name}`);
-        };
-        
-        input.click();
-      }
-    } catch (error) {
-      if (error.name !== 'AbortError') {
-        console.error('Load failed:', error);
-        alert(`Load failed: ${error.message}`);
-      }
-    }
-  }
-
-  applyLoadedState(state) {
+  async applyLoadedState(state) {
     try {
       if (!state) return;
 
       // Restore simple values
-      if (state.basePath !== undefined) this.basePathInput.value = state.basePath;
+      if (state.basePath !== undefined) {
+        this.basePathInput.value = state.basePath;
+        this.basePathInput.readOnly = true;  // Make it readonly as requested
+      }
       if (state.filter !== undefined) this.filterInput.value = state.filter;
       if (state.role !== undefined) this.roleEl.value = state.role;
       if (state.task !== undefined) this.taskEl.value = state.task;
@@ -668,25 +756,20 @@ class PromptArchitectApp {
       if (state.promptChain !== undefined) this.promptChainEl.value = state.promptChain;
       if (state.terminal !== undefined) this.terminal.innerText = state.terminal;
 
-      // Restore tree and selections
-      if (state.basePath) this.base = state.basePath;
-      
-      if (Array.isArray(state.tree)) {
-        this.treeData = state.tree;
-        window.currentTreeData = this.treeData;
-        this.renderTree();
-      } else if (this.base) {
-        this.loadTree();
-      }
+      // Load tree from basePath (not from saved state)
+      if (state.basePath) {
+        this.base = state.basePath;
+        // Clear any existing tree data
+        this.treeData = null;
+        window.currentTreeData = null;
+        
+        // Load tree from filesystem
+        const treeLoaded = await this.loadTree();
 
-      // Restore checkbox selections
-      if (Array.isArray(state.selectedPaths)) {
-        requestAnimationFrame(() => {
-          state.selectedPaths.forEach(path => {
-            const checkbox = document.querySelector(`#treeContainer input[type=checkbox][data-path="${path}"]`);
-            if (checkbox) checkbox.checked = true;
-          });
-        });
+        // Restore checkbox selections after tree is loaded
+        if (treeLoaded && Array.isArray(state.selectedPaths)) {
+          await this.selectPaths(state.selectedPaths);
+        }
       }
     } catch (error) {
       console.error('Error applying loaded state:', error);
@@ -821,6 +904,40 @@ class PromptArchitectApp {
     }
   }
 
+  // Export Markup with saved state name
+  async exportMarkup() {
+    try {
+      const markdown = this.generateCompleteMarkdown();
+      const blob = new Blob([markdown], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      
+      // Get saved state name for filename
+      let fileName = 'AI_Prompt.md';
+      if (this.currentFileHandle) {
+        const stateName = this.currentFileHandle.name.replace('.json', '');
+        fileName = `${stateName}.md`;
+      } else if (this.loadedFileLabel.textContent !== 'No file') {
+        // Try to extract name from loaded file label
+        const labelText = this.loadedFileLabel.textContent;
+        const match = labelText.match(/[Ll]oaded:?\s*(.+?)(?:\.json)?$/);
+        if (match && match[1]) {
+          fileName = `${match[1].trim()}.md`;
+        }
+      }
+      
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      
+      this.logTerminal(`Exported markup as: ${fileName}`);
+    } catch (error) {
+      console.error('Markup export failed:', error);
+      alert(`Export failed: ${error.message}`);
+    }
+  }
+
   // Preview and Markdown
   configureMarked() {
     marked.setOptions({
@@ -913,6 +1030,7 @@ class PromptArchitectApp {
       this.contextEl.value = '';
       this.terminal.innerHTML = '';
       this.basePathInput.value = '';
+      this.basePathInput.readOnly = false;
       this.filterInput.value = '';
       
       // Clear tree selections

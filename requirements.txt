@@ -4,3 +4,4 @@ jupyter==1.0.0
 ipython==8.18.0
 markdown==3.5
 python-dotenv==1.0.0
+ipykernel
